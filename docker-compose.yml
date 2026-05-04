@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  ai-router:
+    build: .
+    container_name: ai-router
+    ports:
+      - "3000:3000"
+    volumes:
+      - ai-router-data:/app/data
+    environment:
+      - PORT=3000
+      - NODE_ENV=production
+    restart: unless-stopped
+
+volumes:
+  ai-router-data:

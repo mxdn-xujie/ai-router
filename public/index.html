@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Router - 智能模型中转站</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1>🚀 AI Router</h1>
+      <p>智能模型中转站</p>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-item active" data-page="providers" onclick="switchPage('providers')">
+        <span class="nav-icon">🔌</span>
+        <span>上游API管理</span>
+      </div>
+      <div class="nav-item" data-page="models" onclick="switchPage('models')">
+        <span class="nav-icon">📦</span>
+        <span>模型库</span>
+      </div>
+      <div class="nav-item" data-page="aggregated" onclick="switchPage('aggregated')">
+        <span class="nav-icon">⚡</span>
+        <span>聚合模型</span>
+      </div>
+      <div class="nav-item" data-page="stats" onclick="switchPage('stats')">
+        <span class="nav-icon">📊</span>
+        <span>调用统计</span>
+      </div>
+      <div class="nav-item" data-page="test" onclick="switchPage('test')">
+        <span class="nav-icon">🧪</span>
+        <span>API测试</span>
+      </div>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div id="page-providers" class="page active">
+      <div class="page-header">
+        <h2>上游API管理</h2>
+        <p>配置和管理模型提供商的API接入，支持OpenAI、DeepSeek、智谱AI、NVIDIA、OpenRouter等</p>
+      </div>
+      <div style="margin-bottom: 16px; display: flex; gap: 12px;">
+        <button class="btn btn-primary" onclick="showAddProviderModal()">+ 添加提供商</button>
+      </div>
+      <div id="providers-list"></div>
+    </div>
+
+    <div id="page-models" class="page">
+      <div class="page-header">
+        <h2>模型库</h2>
+        <p>浏览和管理所有已扫描的模型，支持按提供商和能力筛选</p>
+      </div>
+      <div class="filter-bar">
+        <input class="form-control" id="filter-search" type="text" placeholder="🔍 搜索模型名称..." oninput="loadModels()" style="min-width:220px;">
+        <select class="form-control" id="filter-provider" onchange="loadModels()">
+          <option value="">全部提供商</option>
+        </select>
+        <select class="form-control" id="filter-capability" onchange="loadModels()">
+          <option value="">全部能力</option>
+          <option value="vision">图片识别</option>
+          <option value="tool_call">工具调用</option>
+          <option value="reasoning">推理</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary);cursor:pointer;white-space:nowrap;">
+          <input type="checkbox" id="filter-show-unavailable" onchange="loadModels()"> 显示不可用
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary);cursor:pointer;white-space:nowrap;">
+          <input type="checkbox" id="filter-sort-latency" checked onchange="loadModels()"> 按延迟排序
+        </label>
+        <button class="btn btn-ghost btn-sm" onclick="loadModels()">🔄 刷新</button>
+      </div>
+      <div id="models-list" class="model-grid"></div>
+    </div>
+
+    <div id="page-aggregated" class="page">
+      <div class="page-header">
+        <h2>聚合模型</h2>
+        <p>创建聚合模型，自动将请求分发到不同上游模型，支持智能路由和故障转移</p>
+      </div>
+      <div style="margin-bottom: 16px; display: flex; gap: 12px; align-items: center;">
+        <button class="btn btn-primary" onclick="showAddAggregatedModal()">+ 创建聚合模型</button>
+        <input class="form-control" id="agg-search" type="text" placeholder="🔍 搜索聚合模型..." oninput="loadAggregated()" style="max-width:260px;">
+      </div>
+      <div id="aggregated-list"></div>
+    </div>
+
+    <div id="page-stats" class="page">
+      <div class="page-header">
+        <h2>调用统计</h2>
+        <p>查看各模型的调用次数、响应时间、成功率等统计数据</p>
+      </div>
+      <div id="stats-list" class="stats-grid"></div>
+    </div>
+
+    <div id="page-test" class="page">
+      <div class="page-header">
+        <h2>API测试</h2>
+        <p>测试下游API调用，验证模型路由和聚合功能</p>
+      </div>
+      <div class="endpoint-info">
+        <div class="endpoint-url" id="endpoint-url"></div>
+        <div class="endpoint-desc">下游API端点，兼容OpenAI格式。将此URL配置到您的客户端应用中即可使用。</div>
+      </div>
+      <div class="card">
+        <div class="card-title">发送测试请求</div>
+        <div class="form-group">
+          <label>模型名称</label>
+          <select class="form-control" id="test-model"></select>
+        </div>
+        <div class="form-group">
+          <label>消息内容</label>
+          <textarea class="form-control" id="test-message" rows="4" placeholder="输入测试消息...">你好，请介绍一下你自己。</textarea>
+        </div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;">
+            <input type="checkbox" id="test-stream"> 启用流式输出
+          </label>
+        </div>
+        <button class="btn btn-primary" onclick="sendTestRequest()" id="test-btn">发送请求</button>
+        <div class="test-area">
+          <div class="test-output" id="test-output" style="display:none;"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-overlay" id="modal-provider">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-provider-title">添加提供商</h3>
+      <button class="modal-close" onclick="closeModal('modal-provider')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="provider-edit-id">
+      <div class="form-group">
+        <label>提供商类型</label>
+        <div class="autocomplete-wrapper" id="provider-autocomplete-wrapper">
+          <input class="form-control" id="provider-type-search" type="text" placeholder="🔍 输入提供商名称搜索..." autocomplete="off" oninput="onProviderSearchInput()" onfocus="onProviderSearchFocus()" onkeydown="onProviderSearchKeydown(event)" onblur="hideProviderDropdown()">
+          <input type="hidden" id="provider-type" value="openai">
+          <div class="autocomplete-dropdown" id="provider-type-dropdown"></div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>名称</label>
+        <input class="form-control" id="provider-name" placeholder="提供商显示名称">
+      </div>
+      <div class="form-group">
+        <label>API密钥</label>
+        <input class="form-control" id="provider-apikey" type="password" placeholder="sk-...">
+      </div>
+      <div class="form-group">
+        <label>Base URL</label>
+        <input class="form-control" id="provider-baseurl" placeholder="https://api.openai.com">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>模型列表端点</label>
+          <input class="form-control" id="provider-models-endpoint" placeholder="/v1/models">
+        </div>
+        <div class="form-group">
+          <label>聊天端点</label>
+          <input class="form-control" id="provider-chat-endpoint" placeholder="/v1/chat/completions">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>认证头名称</label>
+          <input class="form-control" id="provider-auth-header" placeholder="Authorization">
+        </div>
+        <div class="form-group">
+          <label>认证前缀</label>
+          <input class="form-control" id="provider-auth-prefix" placeholder="Bearer ">
+        </div>
+      </div>
+      <div class="form-group" style="display:flex;align-items:center;gap:8px;">
+        <label class="toggle-switch">
+          <input type="checkbox" id="provider-single-model" onchange="toggleSingleModel()">
+          <span class="toggle-slider"></span>
+        </label>
+        <span style="font-size:14px;">仅提供单独模型</span>
+      </div>
+      <div class="form-group" id="single-model-id-group" style="display:none;">
+        <label>模型ID</label>
+        <input class="form-control" id="provider-single-model-id" placeholder="例如: gpt-4o, deepseek-chat">
+      </div>
+      <div class="form-group" id="single-model-caps-group" style="display:none;">
+        <label>模型能力</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <label class="checkbox-item"><input type="checkbox" value="vision" class="single-model-cap-check"> 图片识别</label>
+          <label class="checkbox-item"><input type="checkbox" value="tool_call" class="single-model-cap-check"> 工具调用</label>
+          <label class="checkbox-item"><input type="checkbox" value="reasoning" class="single-model-cap-check"> 推理</label>
+        </div>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">手动设置该模型具备的能力，用于聚合模型按能力路由</div>
+      </div>
+      <div class="form-group" id="skip-latency-group" style="display:none;">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="provider-skip-latency">
+          <span style="font-size:14px;">跳过延迟扫描</span>
+        </label>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">勾选后此提供商的模型不会参与自动延迟检测</div>
+      </div>
+      <div class="form-group" style="display:flex;align-items:center;gap:8px;">
+        <label class="toggle-switch">
+          <input type="checkbox" id="provider-enabled" checked>
+          <span class="toggle-slider"></span>
+        </label>
+        <span style="font-size:14px;">启用此提供商</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-provider')">取消</button>
+      <button class="btn btn-primary" onclick="saveProvider()">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-aggregated">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-agg-title">创建聚合模型</h3>
+      <button class="modal-close" onclick="closeModal('modal-aggregated')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="agg-edit-id">
+      <div class="form-group">
+        <label>聚合模型名称</label>
+        <input class="form-control" id="agg-name" placeholder="例如: gpt-smart">
+      </div>
+      <div class="form-group">
+        <label>描述</label>
+        <input class="form-control" id="agg-description" placeholder="聚合模型描述">
+      </div>
+      <div class="form-group">
+        <label>副策略（主策略为按能力匹配）</label>
+        <select class="form-control" id="agg-strategy">
+          <option value="fastest">最快响应优先</option>
+          <option value="round_robin">轮询</option>
+          <option value="random">随机</option>
+        </select>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">请求会先按所需能力（图片识别/工具调用/推理）筛选模型，再按副策略选择</div>
+      </div>
+      <div class="form-group">
+        <label>选择上游模型</label>
+        <div style="display:flex;gap:8px;margin-bottom:8px;">
+          <input class="form-control" id="agg-model-search" type="text" placeholder="🔍 搜索模型..." oninput="filterAggModelSelect()" style="flex:1;">
+          <button class="btn btn-ghost btn-sm" type="button" onclick="selectAllAvailableModels()">全选可用</button>
+        </div>
+        <div class="checkbox-group" id="agg-model-select"></div>
+      </div>
+      <div class="form-group">
+        <label>能力标签</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <label class="checkbox-item"><input type="checkbox" value="vision" class="agg-cap-check"> 图片识别</label>
+          <label class="checkbox-item"><input type="checkbox" value="tool_call" class="agg-cap-check"> 工具调用</label>
+          <label class="checkbox-item"><input type="checkbox" value="reasoning" class="agg-cap-check"> 推理</label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-aggregated')">取消</button>
+      <button class="btn btn-primary" onclick="saveAggregated()">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+
+<script src="/js/common.js"></script>
+<script src="/js/autocomplete.js"></script>
+<script src="/js/providers.js"></script>
+<script src="/js/models.js"></script>
+<script src="/js/aggregated.js"></script>
+<script src="/js/stats.js"></script>
+<script src="/js/test.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>
