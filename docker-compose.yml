@@ -2,7 +2,9 @@ version: '3.8'
 
 services:
   ai-router:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: ai-router
     ports:
       - "3000:3000"
